@@ -32,7 +32,7 @@ type StructureStochastic struct {
 	OccType                               OccupancyTypeStochastic
 	FoundType, FirmZone, ConstructionType string
 	StructVal, ContVal, FoundHt           consequences.ParameterValue
-	BaseFloodElevation                    float64 // Would BFE ever be stochastic and require type to be ParameterValue?
+	BaseFloodElevation                    float64
 	NumStories                            int32
 	PopulationSet
 }
@@ -270,6 +270,9 @@ func computeConsequencesMultiHazard(event hazards.MultiHazardEvent, s StructureD
 	if seerr != nil {
 		// GetComponentDamageFunctionForDamageDriver does not return a default damage function if the Parameter argument does not include Depth.
 		// Should we define a default erosion damage function for the function to return when an Erosion df is requested?
+		if seerr == DamageDriverNotFound {
+			sErosionDamFun.DamageDriver = hazards.Erosion
+		}
 		return ret, seerr
 	}
 

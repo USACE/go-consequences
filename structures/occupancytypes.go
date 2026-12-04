@@ -221,6 +221,9 @@ func (otc OccupancyTypesContainer) OcctypeReport() ([]byte, error) {
 	return []byte(ret), nil
 }
 
+var ComponentNotFound = errors.New("component does not exist for this occupancy type")
+var DamageDriverNotFound = errors.New("damage function does not exist for this damage driver")
+
 // GetComponentDamageFunctionForHazard provides a hazard specific damage function for a component (e.g. structure, content, car, or other)
 func (o OccupancyTypeDeterministic) GetComponentDamageFunctionForHazard(component string, h hazards.HazardEvent) (DamageFunction, error) {
 	c, cok := o.ComponentDamageFunctions[component]
@@ -232,7 +235,7 @@ func (o OccupancyTypeDeterministic) GetComponentDamageFunctionForHazard(componen
 			return c.DamageFunctions[hazards.Default], nil //errors.New("using default damage function")
 		}
 	}
-	return DamageFunction{}, errors.New("component does not exist for this occupancy type")
+	return DamageFunction{}, ComponentNotFound
 }
 
 // GetComponentDamageFunctionForDamageDriver provides a damage-driver specific damage function for a component (e.g. structure, content, car,)
@@ -246,7 +249,7 @@ func (o OccupancyTypeDeterministic) GetComponentDamageFunctionForDamageDriver(co
 			return c.DamageFunctions[hazards.Default], nil // return the default depth damage function
 		}
 		// It may be desireable to return a default erosion damage function here instead of an error.
-		return DamageFunction{}, fmt.Errorf("Occupancy type %s does not have a damage function for component, %s, with damage driver %s.", o.Name, component, p)
+		return DamageFunction{}, fmt.Errorf("Error getting occupancy type %s damage function for component, %s, with damage driver %s: %w", o.Name, component, p, DamageDriverNotFound)
 	}
 	return DamageFunction{}, fmt.Errorf("component, %s, does not exist for this occupancy type (%s)", component, o.Name)
 
