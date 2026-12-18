@@ -4,11 +4,31 @@ import (
 	"fmt"
 )
 
-type Location struct {
-	X    float64
-	Y    float64
-	Z    float64
-	SRID string
+type Location interface {
+	X() float64
+	Y() float64
+	Z() float64
+	SRID() string
+}
+
+type Point struct {
+	x    float64
+	y    float64
+	z    float64
+	srid string
+}
+
+func (p Point) X() float64 {
+	return p.x
+}
+func (p Point) Y() float64 {
+	return p.y
+}
+func (p Point) Z() float64 {
+	return p.z
+}
+func (p Point) SRID() string {
+	return p.srid
 }
 
 type BBox struct {
@@ -33,12 +53,12 @@ func (bb BBox) ToString() string {
 		bb.Bbox[0], bb.Bbox[1])
 }
 func (bb BBox) Contains(p Location) bool {
-	return bb.Bbox[0] <= p.X && p.X <= bb.Bbox[2] && bb.Bbox[1] <= p.Y && p.Y <= bb.Bbox[3]
+	return bb.Bbox[0] <= p.X() && p.X() <= bb.Bbox[2] && bb.Bbox[1] <= p.Y() && p.Y() <= bb.Bbox[3]
 }
 func (gjg GeoJsonGeometry) ToLocation() Location {
-	return Location{
-		X:    gjg.Coordinates[0],
-		Y:    gjg.Coordinates[1],
-		SRID: "",
+	return Point{
+		x:    gjg.Coordinates[0],
+		z:    gjg.Coordinates[1],
+		srid: "",
 	}
 }
