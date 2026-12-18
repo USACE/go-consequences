@@ -190,16 +190,22 @@ func TestComputeConsequencesMultiHazard(t *testing.T) {
 	x := []float64{1.0, 2.0, 3.0, 4.0}
 	y := []float64{10.0, 20.0, 30.0, 40.0}
 	pd := paireddata.PairedData{Xvals: x, Yvals: y}
-	pddf := DamageFunction{}
-	pddf.DamageFunction = pd
-	pddf.DamageDriver = hazards.Depth
-	pddf.Source = "created for this test"
+
+	pddf := DamageFunction{DamageFunction: pd, DamageDriver: hazards.Depth, Source: "created for this test"}
+	erdf := DamageFunction{DamageFunction: pd, DamageDriver: hazards.Erosion, Source: "created for this test"}
+	whdf := DamageFunction{DamageFunction: pd, DamageDriver: hazards.WaveHeight, Source: "created for this test"}
+
 	sm := make(map[hazards.Parameter]DamageFunction)
 	var sdf = DamageFunctionFamily{DamageFunctions: sm}
 	sdf.DamageFunctions[hazards.Default] = pddf
+	sdf.DamageFunctions[hazards.Erosion] = erdf
+	sdf.DamageFunctions[hazards.WaveHeight] = whdf
+
 	cm := make(map[hazards.Parameter]DamageFunction)
 	var cdf = DamageFunctionFamily{DamageFunctions: cm}
 	cdf.DamageFunctions[hazards.Default] = pddf
+	cdf.DamageFunctions[hazards.Erosion] = erdf
+	cdf.DamageFunctions[hazards.WaveHeight] = whdf
 
 	xr := []float64{0.0, 1.0}
 	yr := []float64{0, 100.0}
