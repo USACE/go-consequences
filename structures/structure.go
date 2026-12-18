@@ -266,6 +266,11 @@ func computeConsequencesMultiHazard(event hazards.MultiHazardEvent, s StructureD
 	if sderr != nil {
 		return ret, sderr
 	}
+	cDepthDamFun, cderr := s.OccType.GetComponentDamageFunctionForDamageDriver("contents", event.Parameters()^hazards.Erosion) // can't simple use hazards.Depth as hazard may have salinity or waveheight params (^ is bitwise XOR operator)
+	if cderr != nil {
+		return ret, cderr
+	}
+
 	sErosionDamFun, seerr := s.OccType.GetComponentDamageFunctionForDamageDriver("structure", hazards.Erosion)
 	if seerr != nil {
 		// GetComponentDamageFunctionForDamageDriver does not return a default damage function if the Parameter argument does not include Depth.
@@ -275,14 +280,18 @@ func computeConsequencesMultiHazard(event hazards.MultiHazardEvent, s StructureD
 		}
 		return ret, seerr
 	}
-
-	cDepthDamFun, cderr := s.OccType.GetComponentDamageFunctionForDamageDriver("contents", event.Parameters()^hazards.Erosion) // can't simple use hazards.Depth as hazard may have salinity or waveheight params (^ is bitwise XOR operator)
-	if cderr != nil {
-		return ret, cderr
-	}
 	cErosionDamFun, ceerr := s.OccType.GetComponentDamageFunctionForDamageDriver("contents", hazards.Erosion)
 	if ceerr != nil {
 		return ret, ceerr
+	}
+
+	sWaveDamFun, swerr := s.OccType.GetComponentDamageFunctionForDamageDriver("structure", hazards.WaveHeight)
+	if swerr != nil {
+		return ret, swerr
+	}
+	cWaveDamFun, cwerr := s.OccType.GetComponentDamageFunctionForDamageDriver("contents", hazards.WaveHeight)
+	if cwerr != nil {
+		return ret, cwerr
 	}
 
 	rDamFun, rderr := s.OccType.GetComponentDamageFunctionForDamageDriver("reconstruction", hazards.Depth) // Would it make more sense for reconstruction to be treated as a damage driver rather than a component?
@@ -369,9 +378,7 @@ func computeConsequencesMultiHazard(event hazards.MultiHazardEvent, s StructureD
 		values := []interface{}{event.This(), 0.0, 0.0, 0.0, 0.0, 0.0, time.Time{}, 0.0, 0.0}
 		result := consequences.Result{Headers: header, Result: values}
 
-		if event.Has(sDepthDamFun.DamageDriver) && event.Has(sErosionDamFun.DamageDriver) &&
-			event.Has(cDepthDamFun.DamageDriver) && event.Has(cErosionDamFun.DamageDriver) &&
-			event.Has(rDamFun.DamageDriver) {
+		if event.Has(sDepthDamFun.DamageDriver) && event.Has(cDepthDamFun.DamageDriver) && event.Has(rDamFun.DamageDriver) {
 
 			s_depth_dam_pct := 0.0
 			c_depth_dam_pct := 0.0
@@ -390,18 +397,27 @@ func computeConsequencesMultiHazard(event hazards.MultiHazardEvent, s StructureD
 
 			depthAboveFFE := event.Depth() - s.FoundHt
 			erosion_pct := event.Erosion()
+			wave_height := event.WaveHeight()
+
 			//1. get damage pct for each damage driver
 			//2. multiply depth damage pct by depthDamageModifier
 			//3. combine damage pcts according to equation to get event damage pct (sdampercent = depthpct + erosionpct + wavepct - (d*w) - (d*e) - (w*e) + (d*w*e))
 			//4. update structure damage factor sDamageFactor = 1 - (1-sDamageFactor)*(1-sdampercent)
 			//5. calculate reconstruction days
-			s_depth_dam_pct = sDepthDamFun.DamageFunction.SampleValue(depthAboveFFE)
-			c_depth_dam_pct = cDepthDamFun.DamageFunction.SampleValue(depthAboveFFE)
+			s_depth_dam_pct = sDepthDamFun.DamageFunction.SampleValue(depthAboveFFE) / 100.0
+			c_depth_dam_pct = cDepthDamFun.DamageFunction.SampleValue(depthAboveFFE) / 100.0
 			s_depth_dam_pct = s_depth_dam_pct * depthDamageModifier
 			c_depth_dam_pct = c_depth_dam_pct * depthDamageModifier
 
-			s_erosion_dam_pct = sErosionDamFun.DamageFunction.SampleValue(erosion_pct)
-			c_erosion_dam_pct = cErosionDamFun.DamageFunction.SampleValue(erosion_pct)
+			if event.Has(sErosionDamFun.DamageDriver) && event.Has(cErosionDamFun.DamageDriver) {
+				s_erosion_dam_pct = sErosionDamFun.DamageFunction.SampleValue(erosion_pct) / 100.0
+				c_erosion_dam_pct = cErosionDamFun.DamageFunction.SampleValue(erosion_pct) / 100.0
+			}
+
+			if event.Has(sWaveDamFun.DamageDriver) && event.Has(cWaveDamFun.DamageDriver) {
+				s_wave_dam_pct = sErosionDamFun.DamageFunction.SampleValue(wave_height) / 100.0
+				c_wave_dam_pct = cErosionDamFun.DamageFunction.SampleValue(wave_height) / 100.0
+			}
 
 			sdampercent = s_depth_dam_pct + s_erosion_dam_pct + s_wave_dam_pct -
 				(s_depth_dam_pct * s_erosion_dam_pct) - (s_depth_dam_pct * s_wave_dam_pct) - (s_erosion_dam_pct * s_wave_dam_pct) +
@@ -414,8 +430,8 @@ func computeConsequencesMultiHazard(event hazards.MultiHazardEvent, s StructureD
 			sDamageFactor = 1 - (1-sDamageFactor)*(1-sdampercent)
 			cDamageFactor = 1 - (1-cDamageFactor)*(1-cdampercent)
 
-			sdamage = svalcurr - (svalcurr * sDamageFactor)
-			cdamage = convalcurr - (convalcurr * cDamageFactor)
+			sdamage = svalcurr * sdampercent
+			cdamage = convalcurr * cdampercent
 
 			arrival := event.ArrivalTime() // do we need a check that the ArrivalTime is not just the default time.Time{}?
 
