@@ -129,16 +129,33 @@ type DamageFunctionStochastic struct {
 	DamageFunction paireddata.UncertaintyPairedData `json:"damagefunction"`
 }
 
+type OccupancyTypeParameter struct {
+	Name  string `json:"name"`
+	Type  string `json:"type"`
+	Value any    `json:"value"`
+}
+
+type OccupancyTypeSpecifiedParameters struct {
+	CanRaise           bool    `json:"canRaise"`
+	MaxRaiseHeight     float64 `json:"maxRaiseHeight"`
+	RaisingCost        float64 `json:"raisingCost"`
+	MaxRebuildsAllowed float64 `json:"maxRebuildsAllowed"`
+}
+
 // OccupancyTypeStochastic is used to describe an occupancy type with uncertainty in the damage relationships it produces an OccupancyTypeDeterministic through the UncertaintyOccupancyTypeSampler interface
 type OccupancyTypeStochastic struct { //this is mutable
 	Name                     string                                    `json:"name"`
 	ComponentDamageFunctions map[string]DamageFunctionFamilyStochastic `json:"componentdamagefunctions"`
+	Parameters               map[string]OccupancyTypeParameter         `json:"occupancytypeparameters"`
+	SpecifiedParameters      OccupancyTypeSpecifiedParameters          `json:"occupancytypespecifiedparameters"`
 }
 
 // OccupancyTypeDeterministic is used to describe an occupancy type without uncertainty in the damage relationships
 type OccupancyTypeDeterministic struct {
-	Name                     string                          `json:"name"`
-	ComponentDamageFunctions map[string]DamageFunctionFamily `json:"componentdamagefunctions"`
+	Name                     string                            `json:"name"`
+	ComponentDamageFunctions map[string]DamageFunctionFamily   `json:"componentdamagefunctions"`
+	Parameters               map[string]OccupancyTypeParameter `json:"occupancytypeparameters"`
+	SpecifiedParameters      OccupancyTypeSpecifiedParameters  `json:"occupancytypespecifiedparameters"`
 }
 
 func (otc *OccupancyTypesContainer) ExtendMap(extension map[string]OccupancyTypeStochastic) error {
@@ -152,6 +169,7 @@ func (otc *OccupancyTypesContainer) ExtendMap(extension map[string]OccupancyType
 	}
 	return nil
 }
+
 func (otc *OccupancyTypesContainer) MergeMap(additionalDFs map[string]OccupancyTypeStochastic) error {
 	for key, value := range additionalDFs {
 		curval, exists := otc.OccupancyTypes[key] //occupancy type
@@ -255,6 +273,22 @@ func (o OccupancyTypeDeterministic) GetComponentDamageFunctionForDamageDriver(co
 
 }
 
+func (o OccupancyTypeDeterministic) GetOccupancyTypeParameter(parameterName string) (OccupancyTypeParameter, error) {
+	p, pok := o.Parameters[parameterName]
+	if pok {
+		return p, nil
+	}
+	return OccupancyTypeParameter{}, fmt.Errorf("Occtype %s has no parameter \"%s\"", o.Name, parameterName)
+}
+
+func (o OccupancyTypeStochastic) GetOccupancyTypeParameter(parameterName string) (OccupancyTypeParameter, error) {
+	p, pok := o.Parameters[parameterName]
+	if pok {
+		return p, nil
+	}
+	return OccupancyTypeParameter{}, fmt.Errorf("Occtype %s has no parameter \"%s\"", o.Name, parameterName)
+}
+
 // UncertaintyOccupancyTypeSampler provides the pattern for an OccupancyTypeStochastic to produce an OccupancyTypeDeterministic
 type UncertaintyOccupancyTypeSampler interface {
 	SampleOccupancyType(rand int64) OccupancyTypeDeterministic
@@ -278,7 +312,7 @@ func (o OccupancyTypeStochastic) SampleOccupancyType(seed int64) OccupancyTypeDe
 		}
 		cm[ck] = cdf
 	}
-	return OccupancyTypeDeterministic{Name: o.Name, ComponentDamageFunctions: cm}
+	return OccupancyTypeDeterministic{Name: o.Name, ComponentDamageFunctions: cm, Parameters: o.Parameters, SpecifiedParameters: o.SpecifiedParameters}
 }
 func samplePairedDataValueSampler(r *rand.Rand, df interface{}) paireddata.PairedData {
 	retval, ok := df.(paireddata.PairedData)
