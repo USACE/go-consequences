@@ -378,8 +378,9 @@ func (c CriticalInfrastructureFeature) Compute(h hazards.HazardEvent) (consequen
 }
 func (c CriticalInfrastructureFeature) Location() geography.Location {
 	location := c.Geometry.ToLocation()
-	location.SRID = "4326"
-	return location
+	p := location.(geography.Point)
+	p.SetSRID("4326")
+	return p
 }
 
 func (h HsipProvider) ByBbox(bbox geography.BBox, sp consequences.StreamProcessor) {
