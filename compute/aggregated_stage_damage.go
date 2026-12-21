@@ -5,12 +5,11 @@ import (
 	"log"
 
 	"github.com/USACE/go-consequences/consequences"
-	"github.com/USACE/go-consequences/geography"
 	"github.com/USACE/go-consequences/hazardproviders"
 	"github.com/USACE/go-consequences/resultswriters"
 )
 
-func Aggregated_StageDamage(hps []hazardproviders.HazardProvider, sp consequences.StreamProvider, indexlocation geography.Location, terrainelevation float64, coutputfilepath string, soutputfilepath string) {
+func Aggregated_StageDamage(hps []hazardproviders.HazardProvider, sp consequences.StreamProvider, indexlocationReceptor consequences.Receptor, terrainelevation float64, coutputfilepath string, soutputfilepath string) {
 
 	//need to allow provision of the user specified occupancy types
 	//need to allow provision of impact area polygons
@@ -25,7 +24,7 @@ func Aggregated_StageDamage(hps []hazardproviders.HazardProvider, sp consequence
 	}
 	for _, hp := range hps {
 		//update the writer to know what the index location elevation is
-		e, err := hp.Hazard(indexlocation)
+		e, err := hp.Hazard(indexlocationReceptor)
 		if err != nil {
 			log.Panicf("unable to get the index location elevation: %s", err)
 		}
@@ -47,7 +46,7 @@ func Aggregated_StageDamage(hps []hazardproviders.HazardProvider, sp consequence
 			sp.ByBbox(bbox, func(f consequences.Receptor) {
 
 				//ProvideHazard works off of a geography.Location
-				d, err2 := hp.Hazard(geography.Location{X: f.Location().X, Y: f.Location().Y})
+				d, err2 := hp.Hazard(f)
 				//compute damages based on hazard being able to provide depth
 				if err2 == nil {
 					r, err3 := f.Compute(d)

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/USACE/go-consequences/consequences"
 	"github.com/USACE/go-consequences/geography"
 	"github.com/USACE/go-consequences/hazards"
 )
@@ -25,7 +26,7 @@ func (info HazardProviderInfo) CreateHazardProvider() (HazardProvider, error) {
 
 // HazardProvider provides hazards as a return for an argument input
 type HazardProvider interface {
-	Hazard(location geography.Location) (hazards.HazardEvent, error)
+	Hazard(receptor consequences.Receptor) (hazards.HazardEvent, error)
 	//ProcessedHazard(location geography.Location, process HazardFunction) (hazards.HazardEvent, error)
 	HazardBoundary() (geography.BBox, error)
 	Close()
@@ -39,6 +40,15 @@ func DepthHazardFunction() HazardFunction {
 		return d, nil
 	}
 }
+func DepthFrequencyHazardFunction() HazardFunction {
+	return func(valueIn hazards.HazardData, hazard hazards.HazardEvent) (hazards.HazardEvent, error) {
+		d := hazards.DepthFrequencyEvent{}
+		d.SetDepth(valueIn.Depth)
+		d.SetFrequency(valueIn.Frequency)
+		return d, nil
+	}
+}
+
 func ArrivalAndDurationHazardFunction() HazardFunction {
 	return func(valueIn hazards.HazardData, hazard hazards.HazardEvent) (hazards.HazardEvent, error) {
 		d := hazards.ArrivalDepthandDurationEvent{}
@@ -54,6 +64,7 @@ func ArrivalDepthAndDurationHazardFunction() HazardFunction {
 		d.SetDepth(valueIn.Depth)
 		d.SetDuration(valueIn.Duration)
 		d.SetArrivalTime(valueIn.ArrivalTime)
+		d.SetQualitative(valueIn.Qualitative) //EXPERIMENTAL
 		return d, nil
 	}
 }

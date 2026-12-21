@@ -102,7 +102,11 @@ func (c Crop) GetY() float64 {
 	return c.y
 }
 func (c Crop) Location() geography.Location {
-	return geography.Location{X: c.x, Y: c.y}
+	// We are currently treating each crop grid cell as a point
+	//TODO: consider whether crops should be implemented as a geography.Polygon or other implementation of Location
+	l := geography.Point{}
+	l.AddPoint(c.x, c.y, 0)
+	return l
 }
 
 // GetTotalMarketValue returns crop.totalMarketValue
