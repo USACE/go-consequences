@@ -371,14 +371,13 @@ type CriticalInfrastructureAttributes struct {
 var header = []string{"name", "x", "y", "Lifeline", "Dataset", "hazard"}
 
 func (c CriticalInfrastructureFeature) Compute(h hazards.HazardEvent) (consequences.Result, error) {
-	location := c.Geometry.ToLocation()
+	location := c.Geometry.ToPointLocation()
 	results := []interface{}{c.Attributes.Name, location.X, location.Y, c.Attributes.DamageCategory, c.Attributes.OccupancyType, h}
 	var ret = consequences.Result{Headers: header, Result: results}
 	return ret, nil
 }
 func (c CriticalInfrastructureFeature) Location() geography.Location {
-	location := c.Geometry.ToLocation()
-	p := location.(geography.Point)
+	p := c.Geometry.ToPointLocation()
 	p.SetSRID("4326")
 	return p
 }

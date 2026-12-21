@@ -90,10 +90,11 @@ func (bb BBox) ToString() string {
 		bb.Bbox[0], bb.Bbox[3],
 		bb.Bbox[0], bb.Bbox[1])
 }
-func (bb BBox) Contains(p Location) bool {
-	return bb.Bbox[0] <= p.X() && p.X() <= bb.Bbox[2] && bb.Bbox[1] <= p.Y() && p.Y() <= bb.Bbox[3]
+func (bb BBox) Contains(p Point) bool {
+	//TODO: will need to update function if we support MultiPoints in future
+	return bb.Bbox[0] <= p.X(0) && p.X(0) <= bb.Bbox[2] && bb.Bbox[1] <= p.Y(0) && p.Y(0) <= bb.Bbox[3]
 }
-func (gjg GeoJsonGeometry) ToLocation() Location {
+func (gjg GeoJsonGeometry) ToPointLocation() Point {
 	p := Point{}
 	p.AddPoint(gjg.Coordinates[0], gjg.Coordinates[1], 0)
 	return p
