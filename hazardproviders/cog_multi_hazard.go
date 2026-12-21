@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/USACE/go-consequences/consequences"
 	"github.com/USACE/go-consequences/geography"
 	"github.com/USACE/go-consequences/hazards"
 )
@@ -33,7 +34,8 @@ func (chp cogMultiHazardProvider) Close() {
 		v.Close()
 	}
 }
-func (chp cogMultiHazardProvider) Hazard(l geography.Location) (hazards.HazardEvent, error) {
+func (chp cogMultiHazardProvider) Hazard(r consequences.Receptor) (hazards.HazardEvent, error) {
+	l := r.Location()
 	var h hazards.HazardEvent
 	hd := hazards.HazardData{
 		Depth:       -901,
