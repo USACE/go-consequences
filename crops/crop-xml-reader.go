@@ -99,7 +99,7 @@ func xmltoProductionFunction(mcfps string, mclps string, mfcs string, cs CropSch
 	}
 	if (totalFixedCosts + totalVariableCostsFP) > totalValue {
 		minvalue := (totalFixedCosts + totalVariableCostsFP) / yeild
-		fmt.Println(fmt.Sprintf("minimum required value needs to be %v", minvalue))
+		fmt.Printf("minimum required value needs to be %v\n", minvalue)
 		panic("Costs are higher than product value! I DECLARE BANKRUPTCY")
 	}
 	if (totalFixedCosts + totalVariableCostsLP) > totalValue {

@@ -7,7 +7,6 @@ import (
 	"math/rand"
 
 	"github.com/USACE/go-consequences/consequences"
-	"github.com/USACE/go-consequences/geography"
 	"github.com/USACE/go-consequences/hazardproviders"
 	"github.com/USACE/go-consequences/hazards"
 	"github.com/USACE/go-consequences/indirecteconomics"
@@ -78,7 +77,7 @@ func StreamAbstract(hp hazardproviders.HazardProvider, sp consequences.StreamPro
 	fmt.Println(bbox.ToString())
 	sp.ByBbox(bbox, func(f consequences.Receptor) {
 		//ProvideHazard works off of a geography.Location
-		d, err2 := hp.Hazard(f.Location())
+		d, err2 := hp.Hazard(f)
 		//compute damages based on hazard being able to provide depth
 		if err2 == nil {
 			r, err3 := f.Compute(d)
@@ -122,7 +121,7 @@ func StreamAbstractMultiFrequency(hps []hazardproviders.HazardProvider, freqs []
 		//ProvideHazard works off of a geography.Location
 		gotWet := false
 		for index, hp := range hps {
-			d, err := hp.Hazard(geography.Location{X: f.Location().X, Y: f.Location().Y})
+			d, err := hp.Hazard(f)
 			hazarddata = append(hazarddata, d)
 			//compute damages based on hazard being able to provide depth
 
@@ -175,7 +174,7 @@ func StreamAbstractByFIPS(FIPSCODE string, hp hazardproviders.HazardProvider, sp
 	fmt.Println("FIPS Code is " + FIPSCODE)
 	sp.ByFips(FIPSCODE, func(f consequences.Receptor) {
 		//ProvideHazard works off of a geography.Location
-		d, err := hp.Hazard(geography.Location{X: f.Location().X, Y: f.Location().Y})
+		d, err := hp.Hazard(f)
 		//compute damages based on hazard being able to provide depth
 		if err == nil {
 			r, err3 := f.Compute(d)
@@ -207,7 +206,7 @@ func StreamAbstractByFIPS_WithECAM(FIPSCODE string, hp hazardproviders.HazardPro
 				totalCounty[cbfips] = newc
 			}
 		}
-		d, err := hp.Hazard(geography.Location{X: f.Location().X, Y: f.Location().Y})
+		d, err := hp.Hazard(f)
 		//compute damages based on hazard being able to provide depth
 		if err == nil {
 			r, err3 := f.Compute(d)

@@ -3,6 +3,7 @@ package hazardproviders
 import (
 	"time"
 
+	"github.com/USACE/go-consequences/consequences"
 	"github.com/USACE/go-consequences/geography"
 	"github.com/USACE/go-consequences/hazards"
 )
@@ -32,9 +33,9 @@ func Init_Meters_CustomFunction(fp string, function HazardFunction) (cogHazardPr
 func (chp cogHazardProvider) Close() {
 	chp.depthcr.Close()
 }
-func (chp cogHazardProvider) Hazard(l geography.Location) (hazards.HazardEvent, error) {
+func (chp cogHazardProvider) Hazard(r consequences.Receptor) (hazards.HazardEvent, error) {
 	var h hazards.HazardEvent
-	d, err := chp.depthcr.ProvideValue(l)
+	d, err := chp.depthcr.ProvideValue(r.Location())
 	if err != nil {
 		return h, err
 	}

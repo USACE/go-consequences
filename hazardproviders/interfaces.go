@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/USACE/go-consequences/consequences"
 	"github.com/USACE/go-consequences/geography"
 	"github.com/USACE/go-consequences/hazards"
 )
@@ -25,7 +26,7 @@ func (info HazardProviderInfo) CreateHazardProvider() (HazardProvider, error) {
 
 // HazardProvider provides hazards as a return for an argument input
 type HazardProvider interface {
-	Hazard(location geography.Location) (hazards.HazardEvent, error)
+	Hazard(receptor consequences.Receptor) (hazards.HazardEvent, error)
 	//ProcessedHazard(location geography.Location, process HazardFunction) (hazards.HazardEvent, error)
 	HazardBoundary() (geography.BBox, error)
 	Close()

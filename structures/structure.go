@@ -51,11 +51,12 @@ func (f *StructureStochastic) ApplyFoundationHeightUncertanty(fu *FoundationUnce
 	} else {
 		queryString = "default"
 	}
-	if f.FoundType == "I" { //pile maps to peir
+	switch f.FoundType {
+	case "I":
 		queryString = fmt.Sprintf("%v_P", queryString)
-	} else if f.FoundType == "W" { //wall maps to crawl space.
+	case "W":
 		queryString = fmt.Sprintf("%v_C", queryString)
-	} else {
+	default:
 		queryString = fmt.Sprintf("%v_%v", queryString, f.FoundType)
 	}
 	FHU, ok := fu.Values[queryString]
@@ -85,7 +86,10 @@ type StructureDeterministic struct {
 
 // GetX implements consequences.Locatable
 func (s BaseStructure) Location() geography.Location {
-	return geography.Location{X: s.X, Y: s.Y, Z: s.GroundElevation}
+	x, y, z := s.X, s.Y, s.GroundElevation
+	p := geography.Point{}
+	p.AddPoint(x, y, z)
+	return p
 }
 
 // SampleStructure converts a structureStochastic into a structure deterministic based on an input seed

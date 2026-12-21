@@ -17,11 +17,10 @@ func TestInitMultiFrequency(t *testing.T) {
 		panic(err)
 	}
 	defer mfHP.Close()
-
-	loc := geography.Location{
-		X: -71.45,
-		Y: 42.95,
-	}
+	x := -71.45
+	y := 42.95
+	loc := geography.Point{}
+	loc.AddPoint(x, y, 0)
 
 	haz, err := mfHP.Hazard(loc)
 	if err != nil {

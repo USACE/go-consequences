@@ -5,7 +5,6 @@ import (
 	"math/rand"
 
 	"github.com/USACE/go-consequences/consequences"
-	"github.com/USACE/go-consequences/geography"
 	"github.com/USACE/go-consequences/hazardproviders"
 	"github.com/USACE/go-consequences/hazards"
 	"github.com/USACE/go-consequences/lifeloss"
@@ -108,8 +107,8 @@ func (computable Computeable) computeWithLifelossByBbox(hp hazardproviders.Hazar
 	return nil
 }
 func computeLifelossPerStructure(hp hazardproviders.HazardProvider, f consequences.Receptor, rng *rand.Rand, lle lifeloss.LifeLossEngine, w consequences.ResultsWriter) error {
-	//ProvideHazard works off of a geography.Location
-	d, err := hp.Hazard(geography.Location{X: f.Location().X, Y: f.Location().Y})
+	//ProvideHazard works off of a consequences.Receptor
+	d, err := hp.Hazard(f)
 	if err == nil {
 		r := consequences.Result{}
 		//compute damages based on hazard being able to provide depth

@@ -53,8 +53,9 @@ func (cr *cogReader) Close() {
 }
 func (cr *cogReader) ProvideValue(l geography.Location) (float64, error) {
 	igt := cr.igt
-	px := int(igt[0] + l.X*igt[1] + l.Y*igt[2])
-	py := int(igt[3] + l.X*igt[4] + l.Y*igt[5])
+	x, y, _ := l.Point(0)
+	px := int(igt[0] + x*igt[1] + y*igt[2])
+	py := int(igt[3] + x*igt[4] + y*igt[5])
 	buffer := make([]float32, 1*1)
 	if px < 0 || px > cr.rb.XSize() {
 		return cr.nodata, NoDataHazardError{Input: "X is out of range"}
