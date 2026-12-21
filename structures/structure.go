@@ -51,11 +51,12 @@ func (f *StructureStochastic) ApplyFoundationHeightUncertanty(fu *FoundationUnce
 	} else {
 		queryString = "default"
 	}
-	if f.FoundType == "I" { //pile maps to peir
+	switch f.FoundType {
+	case "I":
 		queryString = fmt.Sprintf("%v_P", queryString)
-	} else if f.FoundType == "W" { //wall maps to crawl space.
+	case "W":
 		queryString = fmt.Sprintf("%v_C", queryString)
-	} else {
+	default:
 		queryString = fmt.Sprintf("%v_%v", queryString, f.FoundType)
 	}
 	FHU, ok := fu.Values[queryString]
