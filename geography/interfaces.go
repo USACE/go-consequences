@@ -90,8 +90,8 @@ func (bb BBox) ToString() string {
 		bb.Bbox[0], bb.Bbox[3],
 		bb.Bbox[0], bb.Bbox[1])
 }
-func (bb BBox) Contains(p Point) bool {
-	//TODO: will need to update function if we support MultiPoints in future
+func (bb BBox) Contains(p Location) bool {
+	//TODO: will need to update function or add new functions to support specific Location implementation (currently assuming Point)
 	return bb.Bbox[0] <= p.X(0) && p.X(0) <= bb.Bbox[2] && bb.Bbox[1] <= p.Y(0) && p.Y(0) <= bb.Bbox[3]
 }
 func (gjg GeoJsonGeometry) ToPointLocation() Point {
