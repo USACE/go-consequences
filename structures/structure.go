@@ -85,7 +85,10 @@ type StructureDeterministic struct {
 
 // GetX implements consequences.Locatable
 func (s BaseStructure) Location() geography.Location {
-	return geography.Location{X: s.X, Y: s.Y, Z: s.GroundElevation}
+	x, y, z := s.X, s.Y, s.GroundElevation
+	p := geography.Point{}
+	p.AddPoint(x, y, z)
+	return p
 }
 
 // SampleStructure converts a structureStochastic into a structure deterministic based on an input seed
