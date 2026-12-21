@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/USACE/go-consequences/consequences"
 	"github.com/USACE/go-consequences/geography"
 	"github.com/USACE/go-consequences/hazards"
 )
@@ -37,8 +38,9 @@ func (chp cogDurationAndArrivalHazardProvider) Close() {
 	chp.durationCR.Close()
 	chp.arrivalCR.Close()
 }
-func (chp cogDurationAndArrivalHazardProvider) Hazard(l geography.Location) (hazards.HazardEvent, error) {
+func (chp cogDurationAndArrivalHazardProvider) Hazard(r consequences.Receptor) (hazards.HazardEvent, error) {
 	var h hazards.HazardEvent
+	l := r.Location()
 	d, err := chp.durationCR.ProvideValue(l)
 	if err != nil {
 		return h, err
