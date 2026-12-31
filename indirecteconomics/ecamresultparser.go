@@ -4,7 +4,7 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
-	"io/ioutil"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -17,109 +17,172 @@ type EcamResult struct {
 
 type EcamSectorResultOutput struct {
 	Sector        string
-	Benchmark     float64 //millions usd
-	PercentChange float64
-	Change        float64
+	Benchmark     float64 // millions USD for production; jobs for employment
+	PostShock     float64
+	PercentChange *float64 // reported for production; absent for employment
+	Change        *float64 // reported for employment; absent for production
 }
 
 func (er EcamResult) String() string {
 	report := "Production\n"
-	report += "Sector, Previous Output (millions USD), Post Shock Output (millions USD), Output Change (millions USD)\n"
+	report += "Sector, Previous Output (millions USD), Post Shock Output (millions USD), Output Change (%)\n"
 	for _, r := range er.ProductionImpacts {
-		report += fmt.Sprintf("%v, %f, %f, %f", r.Sector, r.Benchmark, r.Benchmark+r.Change, r.Change) + "\n" // i am not sure this is right
+		report += fmt.Sprintf("%s, %f, %f, %s\n", r.Sector, r.Benchmark, r.PostShock, ecamReportedValue(r.PercentChange))
 	}
 	report += "\n"
 	report += "Labor\n"
 	report += "Sector, Previous Employment, Post Shock Employment, Employment Change\n"
 	for _, r := range er.EmploymentImpacts {
-		report += fmt.Sprintf("%v, %f, %f, %f", r.Sector, r.Benchmark, r.PercentChange, r.Change) + "\n" //i am not sure this is right either.
+		report += fmt.Sprintf("%s, %f, %f, %s\n", r.Sector, r.Benchmark, r.PostShock, ecamReportedValue(r.Change))
 	}
 	return report
 }
-func ParseEcamResult(webResponse *http.Response) (EcamResult, error) {
-	//need significant error checking.  ref: hec2.ecam.ComputeECAM.java
-	rc := webResponse.Body
-	sr := bufio.NewScanner(rc)
-	outputimpacts := make([]EcamSectorResultOutput, 0)
-	laborimpacts := make([]EcamSectorResultOutput, 0)
-	for sr.Scan() {
-		if strings.Contains(sr.Text(), "Exit_Code") {
-			break
-		}
-	}
-	errorparts := strings.Split(sr.Text(), "|")
-	if len(errorparts) >= 2 {
-		ErrorCode := errorparts[1]
-		if ErrorCode == "0" {
-			sr.Scan() //Begin_Output_LF
-			if sr.Text() == "BEGIN_OUTPUT_LF" {
-				for sr.Scan() {
-					if strings.Contains(sr.Text(), "END_OUTPUT_LF") {
-						break
-					}
-					tmp, err := parseEcamSectorResult(sr.Text())
-					if err != nil {
-						return EcamResult{}, err
-					}
-					outputimpacts = append(outputimpacts, tmp)
-				}
-			} else {
-				return EcamResult{}, errors.New("Expected BEGIN_OUTPUT_LF got " + sr.Text())
-			}
-			sr.Scan() //Begin_Employment_LF
-			if sr.Text() == "BEGIN_EMPLOYMENT_LF" {
-				for sr.Scan() {
-					if strings.Contains(sr.Text(), "END_EMPLOYMENT_LF") {
-						break
-					}
-					tmp, err := parseEcamSectorResult(sr.Text())
-					if err != nil {
-						return EcamResult{}, err
-					}
-					laborimpacts = append(laborimpacts, tmp)
-				}
-			} else {
-				return EcamResult{}, errors.New("Expected BEGIN_EMPLOYMENT_LF got " + sr.Text())
-			}
-			return EcamResult{ProductionImpacts: outputimpacts, EmploymentImpacts: laborimpacts}, nil
-		} else {
-			return EcamResult{}, errors.New("ECAM server returned Error Code " + ErrorCode)
-		}
-	} else {
-		b, err := ioutil.ReadAll(rc)
-		if err != nil {
-			return EcamResult{}, errors.New("ECAM server something we couldnt parse " + sr.Text() + " and we got this error when trying to read the response body " + err.Error())
-		}
-		return EcamResult{}, errors.New("ECAM server something we couldnt parse " + sr.Text() + " with body " + string(b))
-	}
 
+func ecamReportedValue(value *float64) string {
+	if value == nil {
+		return "not reported"
+	}
+	return strconv.FormatFloat(*value, 'f', 6, 64)
 }
 
-func parseEcamSectorResult(outputstring string) (EcamSectorResultOutput, error) {
-	results := strings.Split(outputstring, "|")
-	//ensure there are 4 outputs
-	sector, err := abreviationToDetailedString(results[0])
+func ParseEcamResult(webResponse *http.Response) (EcamResult, error) {
+	if webResponse == nil || webResponse.Body == nil {
+		return EcamResult{}, errors.New("ECAM response has no body")
+	}
+	if webResponse.StatusCode != http.StatusOK {
+		return EcamResult{}, fmt.Errorf("ECAM returned HTTP %d", webResponse.StatusCode)
+	}
+	scanner := bufio.NewScanner(webResponse.Body)
+	for scanner.Scan() {
+		fields := strings.SplitN(strings.TrimSpace(scanner.Text()), "|", 2)
+		if len(fields) != 2 || fields[0] != "Exit_Code" {
+			continue
+		}
+		code, err := strconv.Atoi(strings.TrimSpace(fields[1]))
+		if err != nil {
+			return EcamResult{}, fmt.Errorf("invalid ECAM exit code %q", fields[1])
+		}
+		if code != 0 {
+			// Preserve the error contract used by callers to skip nonzero exits.
+			return EcamResult{}, fmt.Errorf("ECAM server returned Error Code %d", code)
+		}
+		production, err := readEcamSection(scanner, "BEGIN_OUTPUT_LF", "END_OUTPUT_LF", ecamProduction)
+		if err != nil {
+			return EcamResult{}, err
+		}
+		employment, err := readEcamSection(scanner, "BEGIN_EMPLOYMENT_LF", "END_EMPLOYMENT_LF", ecamEmployment)
+		if err != nil {
+			return EcamResult{}, err
+		}
+		return EcamResult{ProductionImpacts: production, EmploymentImpacts: employment}, nil
+	}
+	if err := scanner.Err(); err != nil {
+		return EcamResult{}, fmt.Errorf("read ECAM response: %w", err)
+	}
+	return EcamResult{}, errors.New("ECAM response has no Exit_Code")
+}
+
+type ecamSection string
+
+const (
+	ecamProduction ecamSection = "production"
+	ecamEmployment ecamSection = "employment"
+)
+
+func nextEcamLine(scanner *bufio.Scanner) (string, error) {
+	for scanner.Scan() {
+		if line := strings.TrimSpace(scanner.Text()); line != "" {
+			return line, nil
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return "", fmt.Errorf("read ECAM report: %w", err)
+	}
+	return "", errors.New("unexpected end of ECAM report")
+}
+
+func isEcamProductionHeader(line string) bool {
+	fields := strings.Split(line, "|")
+	if len(fields) != 4 {
+		return false
+	}
+	return strings.EqualFold(strings.TrimSpace(fields[0]), "TOTAL") &&
+		strings.EqualFold(strings.TrimSpace(fields[1]), "output") &&
+		strings.EqualFold(strings.TrimSpace(fields[2]), "quantity") &&
+		strings.HasPrefix(strings.ToLower(strings.TrimSpace(fields[3])), "(orig")
+}
+
+func readEcamSection(scanner *bufio.Scanner, begin, end string, section ecamSection) ([]EcamSectorResultOutput, error) {
+	line, err := nextEcamLine(scanner)
+	if err != nil {
+		return nil, fmt.Errorf("expected %s: %w", begin, err)
+	}
+	if line != begin {
+		return nil, fmt.Errorf("expected %s, got %q", begin, line)
+	}
+	rows := make([]EcamSectorResultOutput, 0)
+	headerSeen := false
+	for {
+		line, err := nextEcamLine(scanner)
+		if err != nil {
+			return nil, fmt.Errorf("expected %s: %w", end, err)
+		}
+		if line == end {
+			if len(rows) == 0 {
+				return nil, fmt.Errorf("ECAM %s section contains no results", section)
+			}
+			return rows, nil
+		}
+		if section == ecamProduction && isEcamProductionHeader(line) {
+			if headerSeen || len(rows) != 0 {
+				return nil, errors.New("unexpected ECAM production column header")
+			}
+			headerSeen = true
+			continue
+		}
+		row, err := parseEcamSectorResult(line, section)
+		if err != nil {
+			return nil, fmt.Errorf("ECAM %s: %w", section, err)
+		}
+		rows = append(rows, row)
+	}
+}
+
+// FIA production rows contain benchmark, post-shock output, percent change.
+// Employment rows contain benchmark, post-shock employment, absolute change.
+// Missing quantities remain nil; this parser never calculates economic values.
+func parseEcamSectorResult(outputstring string, section ecamSection) (EcamSectorResultOutput, error) {
+	fields := strings.Split(outputstring, "|")
+	if len(fields) != 4 {
+		return EcamSectorResultOutput{}, fmt.Errorf("expected 4 fields in sector row %q", outputstring)
+	}
+	for index := range fields {
+		fields[index] = strings.TrimSpace(fields[index])
+	}
+	sector, err := abreviationToDetailedString(fields[0])
 	if err != nil {
 		return EcamSectorResultOutput{}, err
 	}
-	if len(results) < 4 {
-		return EcamSectorResultOutput{}, errors.New("did not find 4 values in the sector line for " + sector)
-	} else {
-		bench, err := strconv.ParseFloat(results[1], 64)
-		if err != nil {
-			return EcamSectorResultOutput{}, errors.New("could not parse benchmark " + results[1])
+	values := [3]float64{}
+	for index := range values {
+		value, err := strconv.ParseFloat(fields[index+1], 64)
+		if err != nil || math.IsNaN(value) || math.IsInf(value, 0) {
+			return EcamSectorResultOutput{}, fmt.Errorf("invalid numeric field %q in sector row %q", fields[index+1], outputstring)
 		}
-		pctchange, err := strconv.ParseFloat(results[2], 64)
-		if err != nil {
-			return EcamSectorResultOutput{}, errors.New("could not parse percent change " + results[2])
-		}
-		change, err := strconv.ParseFloat(results[3], 64)
-		if err != nil {
-			return EcamSectorResultOutput{}, errors.New("could not parse change " + results[3])
-		}
-		return EcamSectorResultOutput{Sector: sector, Benchmark: bench, PercentChange: pctchange, Change: change}, nil
+		values[index] = value
 	}
+	result := EcamSectorResultOutput{Sector: sector, Benchmark: values[0], PostShock: values[1]}
+	switch section {
+	case ecamProduction:
+		result.PercentChange = &values[2]
+	case ecamEmployment:
+		result.Change = &values[2]
+	default:
+		return EcamSectorResultOutput{}, fmt.Errorf("unknown ECAM section %q", section)
+	}
+	return result, nil
 }
+
 func abreviationToDetailedString(abrv string) (string, error) {
 	switch strings.ToUpper(abrv) {
 	case "AGR":

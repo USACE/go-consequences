@@ -3,6 +3,7 @@ package resultswriters
 import (
 	"fmt"
 	"io"
+	"math"
 	"os"
 
 	"github.com/USACE/go-consequences/consequences"
@@ -203,12 +204,16 @@ func (srw *disasterOuput) Close() {
 			capitalLossRatio = v.nonResTotDam / s.NonResidentialValue
 		}
 		//compute ecam.
+		// An unreported production change is unavailable, not zero loss.
+		v.indirectLosses = math.NaN()
 		er, err := indirecteconomics.ComputeEcam(v.statefips, v.countyfips, capitalLossRatio, laborLossRatio)
 		if err == nil {
 			for _, pr := range er.ProductionImpacts {
 				if pr.Sector == "Total" {
-					v.indirectLosses = pr.Change
-					fmt.Printf("State %v, County %v, Losses %v\n", v.statefips, v.countyfips, pr.Change)
+					if pr.Change != nil {
+						v.indirectLosses = *pr.Change
+					}
+					fmt.Printf("State %v, County %v, Losses %v\n", v.statefips, v.countyfips, v.indirectLosses)
 					break
 				}
 			}
